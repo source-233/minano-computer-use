@@ -1,0 +1,225 @@
+# Python, desktop operating systems and common editor local state.
+# Keep lockfiles, interpreter pins, shared editor config and fixture media tracked.
+# Do not blanket-ignore logs/databases, PyInstaller recipes or unrelated frameworks.
+
+# Python bytecode and compiled extensions
+__pycache__/
+*.py[codz]
+*$py.class
+*.so
+.Python
+
+# Python distribution and packaging outputs
+build/
+develop-eggs/
+dist/
+eggs/
+.eggs/
+sdist/
+wheels/
+share/python-wheels/
+*.egg-info/
+*.egg
+.installed.cfg
+MANIFEST
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Virtual environments and local interpreter/tool state (not .python-version)
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+__pypackages__/
+conda-meta/
+.pdm-python
+.pdm-build/
+.pixi/*
+!.pixi/config.toml
+.direnv/
+
+# Local credentials/environment; sanitized templates may be shared
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+!.env.*.example
+!.env.*.sample
+!.env.*.template
+.envrc
+.pypirc
+.streamlit/secrets.toml
+
+# Tests, coverage, static analysis and caches
+.tox/
+.nox/
+.pytest_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+nosetests.xml
+*.cover
+*.py,cover
+*.lcov
+.ruff_cache/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+.pytype/
+.cache/
+.pybuilder/
+cython_debug/
+
+# Generated documentation, notebook and interactive-tool state
+docs/_build/
+/site/
+.ipynb_checkpoints/
+profile_default/
+ipython_config.py
+.spyderproject
+.spyproject
+.ropeproject/
+tempCodeRunnerFile.py
+marimo/_static/
+marimo/_lsp/
+__marimo__/
+
+# Windows filesystem metadata and crash dumps
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.stackdump
+
+# macOS Finder metadata, resource forks, indexing and trash
+.DS_Store
+.localized
+__MACOSX/
+.AppleDouble
+.LSOverride
+._*
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+.com.apple.timemachine.supported
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+
+# Linux filesystem leftovers and editor backups
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
+nohup.out
+
+# VS Code: keep reusable project settings, tasks, launch configs and snippets
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/*.code-snippets
+!*.code-workspace
+
+# JetBrains/PyCharm: local state only, not the whole .idea directory
+.idea/**/workspace.xml
+.idea/**/tasks.xml
+.idea/**/usage.statistics.xml
+.idea/**/dictionaries/
+.idea/**/shelf/
+.idea/**/aws.xml
+.idea/**/contentModel.xml
+.idea/**/dataSources/
+.idea/**/dataSources.ids
+.idea/**/dataSources.local.xml
+.idea/**/sqlDataSources.xml
+.idea/**/dynamic.xml
+.idea/**/uiDesigner.xml
+.idea/**/dbnavigator.xml
+.idea/**/mongoSettings.xml
+.idea/sonarlint/
+.idea/sonarlint.xml
+.idea/httpRequests/
+.idea/caches/
+.idea/.cache/
+.idea/ApifoxUploaderProjectSetting.xml
+.idea/**/copilot.data.migration.*.xml
+.idea/kubernetes/configs/kubeconfig_*
+http-client.private.env.json
+*.iws
+
+# Visual Studio local workspace state
+.vs/
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Vim swaps, sessions and persistent undo (avoid broad patterns hiding SVGs)
+[._]*.sw[a-p]
+[._]sw[a-p]
+[._]*.un~
+Session.vim
+Sessionx.vim
+.netrwhist
+
+# Emacs backups, autosave, locks and compiled/local package state
+\#*\#
+.\#*
+/.emacs.desktop
+/.emacs.desktop.lock
+*.elc
+auto-save-list/
+.org-id-locations
+*_flymake.*
+flycheck_*.el
+.cask/
+/eshell/history
+/eshell/lastdir
+/elpa/
+/network-security.data
+*.~undo-tree~
+
+# Sublime Text caches, private connection settings and user workspaces
+*.tmlanguage.cache
+*.tmPreferences.cache
+*.stTheme.cache
+*.sublime-workspace
+sftp-config.json
+sftp-config-alt*.json
+Package Control.last-run
+Package Control.ca-list
+Package Control.ca-bundle
+Package Control.system-ca-bundle
+Package Control.cache/
+Package Control.ca-certs/
+Package Control.merged-ca-bundle
+Package Control.user-ca-bundle
+oscrypto-ca-bundle.crt
+bh_unicode_properties.cache
+GitHub.sublime-settings
+
+# Project-generated verification/capture outputs and local agent state
+/.artifacts/
+/.ignore
+/.cortexkit/
+/.slim
+
+# Local MCP configuration (not shared nested examples)
+/opencode.json
+/opencode.jsonc
