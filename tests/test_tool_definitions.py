@@ -56,7 +56,7 @@ def test_all_public_parameters_have_descriptions_and_defaults_validate(tools):
                 Draft202012Validator(definition).validate(definition["default"])
         assert len(tool.description) < 1600, name  # Keep execution guidance easy to scan.
         assert "Returns" in tool.description, name
-    assert total == 122
+    assert total == 123
 
 
 def test_tool_routing_and_safety_descriptions_are_not_lost(tools):

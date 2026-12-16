@@ -114,8 +114,10 @@ def test_force_focus_uses_existing_act_tool_and_per_call_native():
             assert not native.calls
             focused = await client.call_tool("act", {**(request), "screenshot": False})
             assert not focused.isError
-            response = json.loads(focused.content[0].text)["data"]["results"][0]["result"]
+            envelope = json.loads(focused.content[0].text)
+            response = envelope["data"]["results"][0]["result"]
             assert response["status"] == "verified"
+            assert envelope["delivery"] == "native"
             assert response["delivery"] == "native"
             assert response["method"] == "AttachThreadInput+SetForegroundWindow"
             assert response["focus_changed"] and response["target_foreground"]

@@ -241,9 +241,10 @@ def test_mcp_state_tokens_drive_source_backend_actions_without_discovery(harness
             assert results[0]["result"]["data"]["after"] == "token value 你好"
             for entry in results:
                 result = entry["result"]
-                assert result["target_binding"]["process_creation_time"] == str(TIME)
+                binding = result.get("target_binding", response.get("target_binding"))
+                assert binding["process_creation_time"] == str(TIME)
                 assert result["delivery"] == "accessibility"
-                assert result["fallbacks"] == []
+                assert result.get("fallbacks", []) == []
             assert response["data"]["completed"] == 2
             assert response["data"]["stopped_early"] is False
             assert len(value.writes) == len(invoke.calls) == 1
@@ -301,7 +302,7 @@ def test_mcp_set_value_readback_expiry_stops_default_batch_without_replay(harnes
             assert result["data"]["after"] is None
             assert result["data"]["value_redacted"] is True
             assert result["error"]["code"] == "READBACK_TIMEOUT"
-            assert result["delivery"] == "accessibility" and result["fallbacks"] == []
+            assert result["delivery"] == "accessibility" and result.get("fallbacks", []) == []
             assert len(value.writes) == 1 and invoke.calls == []
             assert clock() - value.writes[0][0] == pytest.approx(0.6)
             assert clock.sleeps and all(0 < delay <= 0.05 for delay in clock.sleeps)

@@ -36,6 +36,8 @@ def _clip(value, string_limit):
     if isinstance(value, list):
         return [_clip(item, string_limit) for item in value]
     if isinstance(value, dict):
+        if isinstance(value.get("capture_id"), str) and "physical_transform" in value:
+            return value
         identity = {
             "name",
             "automation_id",
@@ -46,6 +48,8 @@ def _clip(value, string_limit):
             "selector_suggestion",
             "process_creation_time",
             "root_binding",
+            "capture_id",
+            "capture_reference",
         }
         return {
             key: (item if key in identity else _clip(item, string_limit))
@@ -277,6 +281,15 @@ def _reduce_feedback(value, *, receipts=False):
     """Discard optional observations before delivery and failure evidence."""
     if isinstance(value, dict):
         data = value.get("data")
+        if value.get("operation") == "screenshot" and isinstance(data, dict):
+            reference = _capture_reference(data)
+            if reference is not None:
+                value["data"] = {"capture_reference": reference}
+                data = value["data"]
+        if value.get("operation") == "state" and isinstance(data, dict):
+            reference = _capture_reference(data.get("screenshot"))
+            if reference is not None:
+                data["screenshot"] = {"capture_reference": reference}
         if value.get("operation") == "play" and isinstance(data, dict) and "capture" in data:
             # Capture metadata is an independent auxiliary observation. The MCP
             # frame is handled separately; omit this component before discarding
@@ -284,8 +297,11 @@ def _reduce_feedback(value, *, receipts=False):
             data.pop("capture")
             data["capture_omitted"] = True
         if isinstance(data, dict) and isinstance(data.get("results"), list) and "after" in data:
+            capture_reference = _capture_reference(data["after"])
             data.pop("after")
             data["after_omitted"] = True
+            if capture_reference is not None:
+                data["capture_reference"] = capture_reference
         if value.get("status") in {
             "ok",
             "invoked",
@@ -315,6 +331,178 @@ def _reduce_feedback(value, *, receipts=False):
     elif isinstance(value, list):
         for item in value:
             _reduce_feedback(item, receipts=receipts)
+
+
+def _capture_reference(value):
+    """Extract only the screenshot facts needed to legally reuse its coordinates."""
+    if isinstance(value, dict):
+        if isinstance(value.get("capture_id"), str):
+            names = (
+                "capture_id",
+                "target_binding",
+                "target",
+                "hwnd",
+                "pid",
+                "process_creation_time",
+                "output_size",
+                "timestamp",
+                "capture_backend",
+                "physical_transform",
+            )
+            reference = {name: value[name] for name in names if name in value}
+            if "physical_transform" in reference:
+                return reference
+        operation = value.get("operation")
+        if isinstance(operation, str):
+            data = value.get("data")
+            if operation == "screenshot":
+                return _capture_reference(data)
+            if operation == "state" and isinstance(data, dict):
+                return _capture_reference(data.get("screenshot"))
+            if operation == "act" and isinstance(data, dict):
+                return _capture_reference(data.get("capture_reference") or data.get("after"))
+            if operation == "play":
+                return None
+            # Other operation data is application/service output, not capture provenance.
+            return _capture_reference(value.get("capture_reference"))
+        # Only public screenshot/observation envelopes are capture provenance.
+        # Arbitrary app data and recording montage metadata are not click references.
+        for key in ("capture_reference", "after", "screenshot", "data"):
+            found = _capture_reference(value.get(key))
+            if found is not None:
+                return found
+    return None
+
+
+def _compact_receipt(value):
+    """Keep aggregate delivery/consumption facts, not a per-event trace."""
+    if not isinstance(value, dict):
+        return
+    receipt = value.get("receipt")
+    preserve_recipients = False
+    if isinstance(receipt, dict):
+        # Actual background/message recipients can differ from the bound root.
+        # Keep those event facts rather than concealing a different recipient.
+        events = receipt.get("events", [])
+        preserve_recipients = isinstance(events, list) and any(
+            isinstance(event, dict) and ("recipient_hwnd" in event or "recipient_pid" in event)
+            for event in events
+        )
+        if not preserve_recipients:
+            compacted = {
+                key: receipt[key]
+                for key in (
+                    "requested_events",
+                    "accepted_events",
+                    "unknown_events",
+                    "consumption_verified",
+                    "release_unconfirmed",
+                )
+                if key in receipt
+            }
+            if all(
+                type(compacted.get(key)) is int and compacted[key] == 0
+                for key in ("requested_events", "accepted_events", "unknown_events")
+            ) and value.get("status") in {"ok", "invoked", "verified"}:
+                compacted.pop("requested_events", None)
+                compacted.pop("accepted_events", None)
+                compacted.pop("unknown_events", None)
+            if compacted.get("release_unconfirmed") is False:
+                compacted.pop("release_unconfirmed")
+            if compacted.get("consumption_verified") == value.get("consumption_verified"):
+                compacted.pop("consumption_verified", None)
+            if set(compacted) == {"consumption_verified"}:
+                value.setdefault("consumption_verified", compacted.pop("consumption_verified"))
+            if compacted:
+                value["receipt"] = compacted
+            else:
+                value.pop("receipt", None)
+    cleanup = value.get("cleanup")
+    if isinstance(cleanup, dict):
+        _compact_receipt(cleanup)
+
+
+def compact_action_feedback(value):
+    """Remove routine per-event/duplicate metadata from public act/play results."""
+    if not isinstance(value, dict):
+        return value
+    value = copy.deepcopy(value)
+
+    def compact_capture(item):
+        if not isinstance(item, dict) or not isinstance(item.get("capture_id"), str):
+            return
+        if "physical_transform" not in item:
+            return
+        keep = {
+            "capture_id",
+            "target_binding",
+            "target",
+            "hwnd",
+            "pid",
+            "process_creation_time",
+            "output_size",
+            "timestamp",
+            "capture_backend",
+            "capture_surface",
+            "coordinate_space",
+            "physical_transform",
+        }
+        for key in tuple(item):
+            if key not in keep:
+                item.pop(key)
+
+    def visit(item):
+        if isinstance(item, dict):
+            if item.get("operation") in {"act", "play"}:
+                item.pop("started_at", None)
+                item.pop("finished_at", None)
+            if item.get("operation") == "act" and isinstance(item.get("data"), dict):
+                data = item["data"]
+                entries = data.get("results")
+                if isinstance(entries, list):
+                    bindings = [
+                        entry.get("result", {}).get("target_binding")
+                        for entry in entries
+                        if isinstance(entry, dict) and isinstance(entry.get("result"), dict)
+                    ]
+                    if (
+                        len(bindings) == len(entries)
+                        and bindings
+                        and all(isinstance(binding, dict) for binding in bindings)
+                        and all(binding == bindings[0] for binding in bindings[1:])
+                        and item.get("target_binding", bindings[0]) == bindings[0]
+                    ):
+                        item.setdefault("target_binding", bindings[0])
+                        for entry in entries:
+                            entry["result"].pop("target_binding", None)
+                    for entry in entries:
+                        if not isinstance(entry, dict):
+                            continue
+                        entry.pop("started_at", None)
+                        entry.pop("finished_at", None)
+                        result = entry.get("result")
+                        if not isinstance(result, dict):
+                            continue
+                        if result.get("call_id") == item.get("call_id"):
+                            result.pop("call_id", None)
+                        if result.get("fallbacks") == []:
+                            result.pop("fallbacks", None)
+                        _compact_receipt(result)
+                    cleanup = data.get("cleanup")
+                    if isinstance(cleanup, dict):
+                        _compact_receipt(cleanup)
+                after = data.get("after")
+                if isinstance(after, dict):
+                    compact_capture(after)
+                    after_data = after.get("data")
+                    if isinstance(after_data, dict):
+                        compact_capture(after_data)
+                        compact_capture(after_data.get("screenshot"))
+            if item.get("operation") == "play" and isinstance(item.get("data"), dict):
+                visit(item["data"].get("actions"))
+
+    visit(value)
+    return value
 
 
 def _cleanup_summaries(value):
@@ -353,8 +541,9 @@ def _drop_identity_fields(value):
             "process_creation_time",
         ):
             value.pop(key, None)
-        for item in value.values():
-            _drop_identity_fields(item)
+        for key, item in value.items():
+            if key != "capture_reference":
+                _drop_identity_fields(item)
     elif isinstance(value, list):
         for item in value:
             _drop_identity_fields(item)
@@ -371,6 +560,7 @@ def bound_result(value: dict, max_output_chars=DEFAULT_CHARS, max_output_bytes=D
     saved_failures = _failure_summaries(value)
     component_failures = _component_failure_summaries(value)
     saved_cleanup = _cleanup_summaries(value)
+    capture_reference = _capture_reference(value)
     bounded = copy.deepcopy(value)
     bounded["output_truncated"] = True
     bounded["output_limits"] = {"max_chars": chars, "max_bytes": byte_limit}
@@ -484,6 +674,8 @@ def bound_result(value: dict, max_output_chars=DEFAULT_CHARS, max_output_bytes=D
         minimal.setdefault("data", {})["first_failure"] = saved_failures[0]
     if component_failures:
         minimal["component_failure_summary"] = component_failures
+    if capture_reference is not None:
+        minimal["capture_reference"] = capture_reference
     # Identity is indivisible: if the rich result can't fit, this summary omits
     # it entirely rather than returning a modified reusable Name/AutomationId.
     if not _fits(minimal, chars, byte_limit):
@@ -510,6 +702,19 @@ def bound_result(value: dict, max_output_chars=DEFAULT_CHARS, max_output_bytes=D
                 # The same release evidence already belongs to this action;
                 # don't pay for a second copy in the minimum public envelope.
                 minimal.pop("cleanup")
+    if not _fits(minimal, chars, byte_limit) and "capture_reference" in minimal:
+        minimal.pop("capture_reference")
+        minimal["capture_reference_unavailable"] = "OUTPUT_BUDGET"
     if not _fits(minimal, chars, byte_limit):
+        if "capture_reference_unavailable" in minimal:
+            minimal.pop("capture_reference_unavailable")
+            minimal["capture_reference_unavailable"] = "OUTPUT_BUDGET"
+            # This envelope itself needs 2 KiB in the MCP wire representation.
+            if not _fits(minimal, chars, byte_limit):
+                raise ValueError(
+                    "Result envelope exceeds the configured output budget; "
+                    "screenshot reference unavailable (OUTPUT_BUDGET)"
+                )
+            return minimal
         raise ValueError("Result envelope exceeds the configured output budget")
     return minimal

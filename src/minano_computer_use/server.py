@@ -24,7 +24,14 @@ from .tool_schema import SERVER_INSTRUCTIONS, parameter
 from .wire import public_result
 
 
-def _response(value, operation, max_output_chars=24000, max_output_bytes=65536):
+def _response(
+    value,
+    operation,
+    max_output_chars=24000,
+    max_output_bytes=65536,
+    *,
+    compact_feedback=False,
+):
     frame = None
     if not isinstance(value, dict):
         frame = value
@@ -32,6 +39,10 @@ def _response(value, operation, max_output_chars=24000, max_output_bytes=65536):
     elif "frame" in value:
         value = dict(value)
         frame = value.pop("frame")
+    if compact_feedback:
+        from .output import compact_action_feedback
+
+        value = compact_action_feedback(value)
     value = bound_result(public_result(value), max_output_chars, max_output_bytes)
     encoded = json.dumps(value, ensure_ascii=False, allow_nan=False)
     content = [TextContent(type="text", text=encoded)]
@@ -160,6 +171,7 @@ def create_server(
             bool, parameter("window", "allow_process_control")
         ] = False,
         details: Annotated[bool, parameter("window", "details")] = False,
+        show_hidden: Annotated[bool, parameter("window", "show_hidden")] = False,
         rich: Annotated[bool | None, parameter("window", "rich")] = None,
         text_limit: Annotated[int | None, parameter("window", "text_limit")] = None,
         include_ax: Annotated[bool, parameter("window", "include_ax")] = True,
@@ -173,7 +185,9 @@ def create_server(
     ) -> CallToolResult:
         """Discover windows/controls, read state, or perform one semantic UIA action.
 
-        list finds unknown windows; state combines UIA+image; find/inspect narrows reads.
+        list shows visible titled windows; show_hidden=true includes hidden/untitled.
+        details adds process/monitor facts. state=UIA+image; find/inspect narrows.
+        List filtering never changes target resolution.
         With include_tokens=true, use eligible nodes' tokens without another find.
         Example: {"action":"state","target":"hwnd:0x123","include_tokens":true}.
         Prefer wait_for for known UIA conditions; act for batches, screenshot for pixels.
@@ -217,8 +231,8 @@ def create_server(
             )
         if action == "list":
             # Preserve the original default list API (no default 20-item truncation).
-            if query is not None or details or limit is not None:
-                kwargs.update(query=query, details=details)
+            if query is not None or details or limit is not None or show_hidden:
+                kwargs.update(query=query, details=details, show_hidden=show_hidden)
                 if limit is not None:
                     kwargs["limit"] = limit
         if action == "find":
@@ -273,7 +287,9 @@ def create_server(
         or new observation requirements, not after every action.
         Batch predetermined steps; inspect when the next step depends on results.
         Prefer wait_for for UIA readiness; play for timed recording.
-        Examples (replace HWNDs with observed values):
+        feedback=compact by default; detailed adds event detail. settle_ms delays
+        observation only and does not guarantee readiness.
+        Examples (replace HWNDs):
         UIA: {"target":"hwnd:0x123","screenshot":true,"actions":[
         {"action":"invoke","selector":{"automation_id":"ok"}}]}.
         Native: {"target":"hwnd:0x123","native":true,"actions":[
@@ -284,10 +300,9 @@ def create_server(
         UIA never falls back; native needs foreground and explicit focus/force_focus.
         Background input_mode="message" is not key_method="message".
         Whole-plan validation precedes effects; stop on errors by default, no rollback.
-        Returns results/counts/receipts/cleanup separately from data.after. An image
-        is not action proof; observation failure is not action failure. Accepted input
-        is not consumption. Inspect uncertain effects before deciding; never replay
-        automatically. timeout is not a universal whole-batch deadline; see its scope.
+        Returns action outcomes, cleanup and after-observation. Observation failure
+        is not action failure; accepted input is not consumption. Inspect uncertainty;
+        never replay. Timeout is not a universal whole-batch deadline.
         """
         return _response(
             await invoke(
@@ -312,6 +327,7 @@ def create_server(
             "act",
             max_output_chars,
             max_output_bytes,
+            compact_feedback=feedback == "compact",
         )
 
     @app.tool(annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False))
@@ -345,6 +361,8 @@ def create_server(
         window target. Never use resized image pixels as screen pixels or remove stale
         bindings; reobserve instead. No guessed/clamped points.
         Returns MCP image plus JSON backend/geometry/transform/capture_id/times/path.
+        Bounded output may move required geometry into capture_reference. If
+        capture_reference_unavailable=OUTPUT_BUDGET, increase the budget and reobserve.
         Example: {"target":"hwnd:0x123","capture_mode":"printwindow","save":true}.
         """
         return _response(
@@ -497,6 +515,7 @@ def create_server(
             "play",
             max_output_chars,
             max_output_bytes,
+            compact_feedback=feedback == "compact",
         )
 
     @app.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True))

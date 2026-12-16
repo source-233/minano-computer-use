@@ -95,6 +95,8 @@ def test_public_tools_schema_and_real_mcp_time_feedback():
                 assert tools[name]["properties"]["feedback"]["default"] == "compact"
             assert tools["window"]["properties"]["capture_mode"]["default"] == "screen"
             assert tools["window"]["properties"]["allow_fallback"]["default"] is False
+            assert tools["window"]["properties"]["show_hidden"]["default"] is False
+            assert tools["window"]["properties"]["details"]["default"] is False
             for feedback in ("compact", "detailed"):
                 response = await client.call_tool(
                     "act",
@@ -108,7 +110,10 @@ def test_public_tools_schema_and_real_mcp_time_feedback():
                 )
                 assert json.loads(response.content[0].text) == response.structuredContent
                 action = response.structuredContent["data"]["results"][0]["result"]
-                assert action["target_binding"]["process_creation_time"] == str(TIME)
+                binding = action.get(
+                    "target_binding", response.structuredContent.get("target_binding")
+                )
+                assert binding["process_creation_time"] == str(TIME)
                 assert ("input_context" in action) is (feedback == "detailed")
                 assert native.calls[-1][-1] == feedback
             assert type(BINDING["process_creation_time"]) is int

@@ -565,7 +565,9 @@ class Runtime:
             discovery = {}
             if action == "list":
                 discovery = {
-                    key: request.pop(key) for key in ("query", "limit", "details") if key in request
+                    key: request.pop(key)
+                    for key in ("query", "limit", "details", "show_hidden")
+                    if key in request
                 }
             self._validate_uia(request)
             if action == "list" and target is None and selector is None:
@@ -573,6 +575,15 @@ class Runtime:
 
                 operation.checkpoint()
                 windows = win32.list_windows()
+                show_hidden = discovery.get("show_hidden", False)
+                if type(show_hidden) is not bool:
+                    raise ValueError("show_hidden must be boolean")
+                if not show_hidden:
+                    windows = [
+                        item
+                        for item in windows
+                        if item.get("visible") and str(item.get("title", "")).strip()
+                    ]
                 query = discovery.get("query")
                 if query is not None:
                     if not isinstance(query, str):
@@ -591,8 +602,10 @@ class Runtime:
                 if type(discovery.get("details", False)) is not bool:
                     raise ValueError("details must be boolean")
                 if discovery.get("details"):
-                    return self._window_details(windows, operation)
-                return result("ok", "list", method="win32", data=windows)
+                    output = self._window_details(windows, operation)
+                else:
+                    output = result("ok", "list", method="win32", data=windows)
+                return output
             return self._broker_call(
                 self._uia(),
                 request,
@@ -1166,7 +1179,16 @@ class Runtime:
                     elif not native and action["action"] == "list" and action["target"] is None:
                         from . import win32
 
-                        response = result("ok", "list", method="win32", data=win32.list_windows())
+                        response = result(
+                            "ok",
+                            "list",
+                            method="win32",
+                            data=[
+                                item
+                                for item in win32.list_windows()
+                                if item.get("visible") and str(item.get("title", "")).strip()
+                            ],
+                        )
                     elif message:
                         backend = self._background()
                         backend.set_cancel_event(operation.event)

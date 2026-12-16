@@ -656,7 +656,7 @@ def test_window_list_details_enriches_inventory_monitor_foreground(monkeypatch):
     monkeypatch.setattr(
         "minano_computer_use.win32.list_windows",
         lambda: [
-            {"hwnd": 42, "pid": 7, "title": "fixture", "rect": [0, 0, 80, 80]},
+            {"hwnd": 42, "pid": 7, "title": "fixture", "rect": [0, 0, 80, 80], "visible": True},
         ],
     )
     monkeypatch.setattr("minano_computer_use.win32.observations", lambda: {"foreground_hwnd": 42})

@@ -286,8 +286,9 @@ def test_status_lazy_close_and_window_names(monkeypatch):
     assert runtime._broker is None
     import minano_computer_use.win32 as win32
 
-    monkeypatch.setattr(win32, "list_windows", lambda: [{"hwnd": 1, "title": "fixture"}])
-    assert runtime.window()["data"] == [{"hwnd": 1, "title": "fixture"}]
+    windows = [{"hwnd": 1, "title": "fixture", "visible": True}]
+    monkeypatch.setattr(win32, "list_windows", lambda: windows)
+    assert runtime.window()["data"] == windows
     assert runtime._broker is None
     broker = Broker()
     runtime = Runtime(broker=broker)

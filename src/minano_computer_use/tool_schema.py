@@ -426,8 +426,9 @@ COMMON = {
         enum=["scancode", "message", "auto"],
     ),
     "feedback": spec(
-        "Native receipt: compact; detailed adds read-only layout/IME/modifier context "
-        "after cleanup. Unknown stays unknown; no mode change.",
+        "Public act/play feedback: compact keeps outcomes, delivery totals, cleanup and screenshot "
+        "references; detailed adds event/timing/identity detail and native read-only "
+        "input context. Unknown stays unknown; no mode change.",
         enum=["compact", "detailed"],
     ),
     "stop_on_error": spec(
@@ -538,7 +539,8 @@ PARAMETERS = {
             "never become physical clicks."
         ),
         "action": spec(
-            "list discovers windows; state=UIA+image; tree/text/inspect/find/wait_for "
+            "list discovers visible titled windows (minimized included; show_hidden for all); "
+            "state=UIA+image; tree/text/inspect/find/wait_for "
             "read controls. invoke/set_value/toggle/select/expand/collapse/scroll_into_view/scroll "
             "mutate. Aliases: ui_tree/get_text/click_element. focus/force_focus need native; "
             "close needs process permission; ocr is local OCR.",
@@ -600,7 +602,11 @@ PARAMETERS = {
             minimum=0,
         ),
         "details": spec(
-            "list only: include process details; does not activate or query every control tree."
+            "list only: include process/monitor details. Does not activate or query control trees."
+        ),
+        "show_hidden": spec(
+            "list only: include hidden/untitled auxiliary windows. Default false lists visible "
+            "titled windows, including minimized apps. Filtering does not change target resolution."
         ),
         "rich": spec(
             "Include frames/actions/safe values. Defaults true in state, "

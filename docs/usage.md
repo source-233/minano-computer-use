@@ -30,8 +30,11 @@ image 内容返回。`invoked` 不是应用完成；部分结果、超时及 cle
 
 ## 动作回执与输入上下文
 
-原生动作默认带紧凑投递回执；需要详细的只读输入上下文时，在 act 或 play
-的顶层指定 `feedback="detailed"`，省略时为 `"compact"`。它不替代 screenshot：
+`act` / `play` 默认使用 `feedback="compact"`：保留动作状态、投递总数、消费是否
+确认、失败、清理与截图引用；省略逐事件扫描码和精细时间，同批相同的目标绑定
+提升至动作批次的 `target_binding`，不同目标仍保留逐项绑定。内部执行记录不受影响。
+需要逐事件回执、时间和原生只读输入上下文时，顶层指定 `feedback="detailed"`。
+它不替代 screenshot：
 
 ```json
 {
@@ -193,6 +196,11 @@ tree/text/find/inspect 可指定 rich=true，查看类名、原生 HWND、启用
 {"action":"list"}
 ```
 
+默认只列可见且有标题的窗口，最小化应用仍列出；显式 `show_hidden=true` 可列出
+隐藏／无标题辅助窗口。`details=true` 只补充进程／显示器信息。过滤不改变窗口目标
+解析：即使默认列表隐藏某 HWND，也不能
+据此假定窗口不存在或放宽歧义拒绝。
+
 明确 HWND（示例需换成实际值）后读树：
 
 ```json
@@ -259,6 +267,11 @@ UIA scroll 的 `direction` 是 up/down/left/right，`amount` 是 small/large，
 反馈位于 `data.after`，图片作为独立 MCP image 返回；动作结果仍逐项保留。
 自动反馈不主动聚焦，失败只报告观察失败，不重复点击、不改写此前不确定结果。
 取消后不继续截图；画面有变化也不能自动等价为任务已经成功。
+
+页面导航的反馈时机：`settle_ms` 默认为 80 毫秒。打开网页时可在本次调用显式指定
+`settle_ms=500`，只延迟后置观察，不改变输入投递；这不保证页面已完全加载。若
+UIA 提供明确的就绪条件，优先使用 `wait_for`；若观察到页面仍在加载，重新观察，
+不要重放导航动作。
 
 ## 显式原生输入与录制
 
@@ -366,6 +379,13 @@ token 只在原 UIA worker 内有效，TTL60 秒、缓存256项；控件变更�
 window/act 支持 max_output_chars 和 max_output_bytes；默认24000/65536，
 计算 JSON 和 MCP 文本/结构化双份封装。输出被删减会标 output_truncated；
 动作状态、错误码、不确定性会优先保留，不把显示截断当作搜索唯一性。
+
+截图引用字段（`capture_id`、精确目标身份、`output_size`、`timestamp`、
+`capture_backend`、`physical_transform`）优先于可选元数据。预算裁剪后，它们可能
+位于 `data.capture_reference` 或顶层 `capture_reference`，而非 `data.after`。token
+与绑定不会被截短。如果引用仍无法与动作安全信息共同放入预算，返回
+`capture_reference_unavailable="OUTPUT_BUDGET"`；不得根据该图片投递输入。提高预算
+并重新观察。变换为 null 时仍不可用于按图输入。
 
 ## 取消、区域截图与轨迹
 
